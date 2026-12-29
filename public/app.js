@@ -1,10 +1,11 @@
-import { parse, run, PseudoError } from '/shared/pseudo.js';
-import { flowchart, dfdDiagram } from '/shared/flow.js';
-import { checkUseCase, checkClass, checkActivity } from '/shared/uml.js';
-import { drawUseCase, drawClass, drawActivity } from '/shared/umldraw.js';
-import { checkStructure, drawStructure, headings } from '/shared/structure.js';
-import { KIND_NAMES, clockText, pacing } from '/shared/exam.js';
-import { checkVariables, checkIpo, checkDfd } from '/shared/design.js';
+import { call, saveOnExit } from './backend.js';
+import { parse, run, PseudoError } from './shared/pseudo.js';
+import { flowchart, dfdDiagram } from './shared/flow.js';
+import { checkUseCase, checkClass, checkActivity } from './shared/uml.js';
+import { drawUseCase, drawClass, drawActivity } from './shared/umldraw.js';
+import { checkStructure, drawStructure, headings } from './shared/structure.js';
+import { KIND_NAMES, clockText, pacing } from './shared/exam.js';
+import { checkVariables, checkIpo, checkDfd } from './shared/design.js';
 
 const view = document.getElementById('view'), gloss = document.getElementById('gloss'), toastBox = document.getElementById('toast');
 let D, P; // course data, and the learner's progress
@@ -23,12 +24,6 @@ function h(tag, props = {}, ...kids) {
   el.append(...kids.flat(9).filter(k => k !== null && k !== undefined && k !== false));
   return el;
 }
-async function call(path, data) {
-  const r = await fetch('/api/' + path, data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : undefined).catch(() => { throw new Error('Assize is not running. Start it again with start.cmd.'); });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error);
-  return j;
-}
 let toastTimer;
 function toast(t) { toastBox.textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastBox.textContent = ''; }, 3200); }
 const save = (kind, key, value) => { if (value === null) delete P[kind][key]; else P[kind][key] = value; return call('save', { kind, key, value }).catch(e => toast(e.message)); };
@@ -38,7 +33,7 @@ function saveSoon(kind, key, value) {
   clearTimeout(pending.get(kind + key)?.timer);
   pending.set(kind + key, { kind, key, value, timer: setTimeout(() => { pending.delete(kind + key); save(kind, key, value); }, 700) });
 }
-addEventListener('pagehide', () => { for (const { kind, key, value } of pending.values()) fetch('/api/save', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, key, value }) }); });
+addEventListener('pagehide', () => { for (const { kind, key, value } of pending.values()) saveOnExit('save', { kind, key, value }); });
 
 const basic = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
 function rich(s) {
@@ -152,6 +147,8 @@ function tabs(items, name, first = 0) {
 const LEVELS = ['', 'Gentle', 'Moderate', 'Demanding', 'Formidable'];
 const status = id => (P.solved[id] ? h('span', { class: 'pill good' }, 'Solved') : P.conceded[id] ? h('span', { class: 'pill warn' }, 'Conceded') : P.drafts[id] || P.attempts[id] ? h('span', { class: 'pill' }, 'In progress') : h('span', { class: 'pill' }, 'Untried'));
 const itemRow = (href, p) => h('a', { class: 'item', href }, h('b', {}, p.title), h('span', { class: 'lv lv' + p.level }, LEVELS[p.level]), status(p.id));
+const REPO = 'https://github.com/statuesque-amira/assize';
+const needsC = text => h('div', { class: 'panel note' }, h('h3', {}, 'No C compiler here'), h('p', {}, text), h('a', { href: REPO }, 'Get the full version, which compiles and tests C'));
 const chips = p => h('div', { class: 'chips' }, h('span', { class: 'chip' }, p.topic), h('span', { class: 'chip lv lv' + p.level }, LEVELS[p.level]));
 const byTopic = (all, href) => [...new Set(all.map(p => p.topic))].map(t => h('section', { class: 'group topic' }, h('h2', {}, t), h('div', { class: 'items' }, all.filter(p => p.topic === t).map(p => itemRow(href + p.id, p)))));
 const meter = (n, of) => h('div', { class: 'meter', role: 'img', 'aria-label': `${n} of ${of}` }, h('i', { style: `width:${100 * n / of}%` }));
@@ -216,23 +213,24 @@ const pages = {
   home() {
     const s = D.problems.filter(p => P.solved[p.id]).length, t = D.tasks.filter(p => P.solved[p.id]).length, due = dueWords().length;
     const n = D.problems.find(p => !P.solved[p.id]), m = D.tasks.find(p => !P.solved[p.id]);
-    const last = P.exams.at(-1), traced = D.inquests.filter(p => P.solved[p.id]).length;
+    const last = P.exams.at(-1), traced = D.inquests.filter(p => P.solved[p.id]).length, trail = D.inquests.find(p => !P.solved[p.id]);
+    const cases = D.web ? D.inquests.length : D.problems.length + D.inquests.length, ahead = D.web ? trail && ['#/i/' + trail.id, trail.title] : n && ['#/c/' + n.id, n.title];
     const line = (text, value, cls, rest) => h('div', {}, '> ' + text + ' ', h('span', { class: 'dotline' }, '.'.repeat(26 - text.length) + ' '), h('span', { class: cls }, `[ ${value} ]`), rest ? ' ' + rest : '');
     const card = (level, emoji, name, about, bar, stat, note, link) => h('section', { class: 'panel lv' + level, style: level ? '' : '--c: var(--accent)' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, emoji), h('h2', {}, name), h('p', { class: 'about' }, about), bar && meter(...bar), h('div', { class: 'stat' }, stat), h('p', {}, note), link);
     return [h('div', { class: 'term' }, termBar(''), h('div', { class: 'screen' }, h('div', { class: 'cmd' }, './assize --status'),
-        D.compiler ? line('checking the compiler', 'OK', 'ok', 'gcc') : line('checking the compiler', 'MISSING', 'no'),
+        D.web ? line('loading the web version', 'OK', 'ok', 'saved in this browser') : D.compiler ? line('checking the compiler', 'OK', 'ok', 'gcc') : line('checking the compiler', 'MISSING', 'no'),
         line('words due for review', due, due ? 'ok' : ''), line('last exam score', last ? last.score ?? 'not marked' : 'none', ''),
-        n ? h('div', {}, '> next case: ', h('a', { href: '#/c/' + n.id }, n.title)) : h('div', {}, '> next case: none, every program is solved'),
+        ahead ? h('div', {}, '> next case: ', h('a', { href: ahead[0] }, ahead[1])) : h('div', {}, '> next case: none, every one is solved'),
         h('div', { class: 'cmd' }, h('span', { class: 'cursor' })))),
       h('h1', { class: 'hero' }, 'The court is ', h('span', { class: 'hot' }, 'in session')), prose('An *assize* was a court that travelled from town to town. This one stays on your desk. {{antithesis|It is severe towards your code and [[lenient]] towards you.}} Select any dotted word for its meaning.'),
-      !D.compiler && h('div', { class: 'verdict bad' }, h('h2', {}, 'No compiler found'), h('p', {}, 'Install gcc (MSYS2 ucrt64) and restart Assize. The Atelier and Lexicon still work.')),
+      !D.compiler && !D.web && h('div', { class: 'verdict bad' }, h('h2', {}, 'No compiler found'), h('p', {}, 'Install gcc (MSYS2 ucrt64) and restart Assize. The Atelier and Lexicon still work.')),
       h('div', { class: 'home' },
-        card(1, '📜', 'Docket', 'C programs to write, trace and repair.', [s + traced, D.problems.length + D.inquests.length], `${s + traced} of ${D.problems.length + D.inquests.length}`, `${s} programs, ${traced} traces and bugs`, h('a', { class: 'btn main', href: n ? '#/c/' + n.id : '#/docket' }, n ? n.title : 'All solved. Review')),
+        card(1, '📜', 'Docket', D.web ? 'Trace tables and bug hunts, and C programs to study.' : 'C programs to write, trace and repair.', [s + traced, cases], `${s + traced} of ${cases}`, D.web ? 'traces and bugs solved' : `${s} programs, ${traced} traces and bugs`, h('a', { class: 'btn main', href: ahead ? ahead[0] : '#/docket' }, ahead ? ahead[1] : 'All solved. Review')),
         card(2, '📐', 'Atelier', 'Pseudocode that runs, live flowcharts, and three case studies.', [t, D.tasks.length], `${t} of ${D.tasks.length}`, 'pseudocode tasks solved', h('a', { class: 'btn', href: m ? '#/p/' + m.id : '#/atelier' }, m ? m.title : 'Open the case studies')),
         card(3, '📖', 'Lexicon', 'Words you keep return for review at widening intervals.', [Object.values(P.words).filter(w => w.box >= 4).length, Object.keys(D.lexicon).length], `${Object.keys(P.words).length} kept`, `${Object.keys(D.lexicon).length} words to learn`, h('a', { class: 'btn', href: due ? '#/quiz' : '#/lexicon' }, due ? `Review ${due} word${due > 1 ? 's' : ''}` : 'Browse words')),
-        card(0, '⚖️', 'Tribunal', 'Timed mock exams in three shapes, each with a full report.', null, P.exams.length, P.exam ? 'an exam is in session' : P.exams.length === 1 ? 'exam sat' : 'exams sat', h('a', { class: 'btn', href: '#/exam' }, P.exam ? 'Return to the exam' : 'Choose a paper')))];
+        card(0, '⚖️', 'Tribunal', D.web ? 'A timed mock exam on program design, with a full report.' : 'Timed mock exams in four shapes, each with a full report.', null, P.exams.length, P.exam ? 'an exam is in session' : P.exams.length === 1 ? 'exam sat' : 'exams sat', h('a', { class: 'btn', href: '#/exam' }, P.exam ? 'Return to the exam' : 'Choose a paper')))];
   },
-  docket: () => [h('h1', {}, 'Docket'), h('p', { class: 'lede' }, 'A docket is the list of cases awaiting judgement. Yours begins with reading other people’s programs, then moves on to writing your own.'), h('h2', { style: 'margin-bottom:4px' }, 'Inquests'), h('p', { class: 'soft' }, 'An inquest is an official search for the cause of a death. Here you follow a program line by line, or find what is killing it.'), byTopic(D.inquests, '#/i/'), h('h2', { style: 'margin:34px 0 4px' }, 'Programs to write'), h('p', { class: 'soft' }, 'From simple arithmetic to deleting records from a file.'), byTopic(D.problems, '#/c/')],
+  docket: () => [h('h1', {}, 'Docket'), h('p', { class: 'lede' }, 'A docket is the list of cases awaiting judgement. Yours begins with reading other people’s programs, then moves on to writing your own.'), h('h2', { style: 'margin-bottom:4px' }, 'Inquests'), h('p', { class: 'soft' }, 'An inquest is an official search for the cause of a death. Here you follow a program line by line, or find what is killing it.'), byTopic(D.inquests, '#/i/'), h('h2', { style: 'margin:34px 0 4px' }, 'Programs to write'), h('p', { class: 'soft' }, 'From simple arithmetic to deleting records from a file.' + (D.web ? ' Only the full version can compile and test them. Here you can read each case, write your program, and compare it with a model answer.' : '')), byTopic(D.problems, '#/c/')],
   atelier: () => [h('h1', {}, 'Atelier'), h('p', { class: 'lede' }, 'An atelier is an artist’s workshop. Here you design before you build.'),
     h('section', { class: 'group' }, h('h2', {}, 'Case studies'), h('p', { class: 'soft' }, 'Seven views of each system: variables, IPO charts, a structure chart, a Level 0 DFD and three UML diagrams.'), h('div', { class: 'items' }, D.cases.map(c => { const best = ['variables', 'ipo', 'structure', 'dfd', 'usecase', 'class', 'activity'].map(k => P.studio[`${c.id}:${k}`]?.best).filter(x => x !== undefined); return h('a', { class: 'item', href: '#/case/' + c.id }, h('span', {}, h('b', {}, c.title), h('br'), h('span', { class: 'soft' }, c.source)), h('span', { class: 'lv lv' + c.level }, LEVELS[c.level]), h('span', { class: 'pill' }, best.length ? `${best.length} of 7 checked` : 'Untried')); }))),
     h('section', { class: 'group' }, h('h2', {}, 'The discerning eye'), h('p', { class: 'soft' }, 'A short drill on the symbols and distinctions that are easiest to confuse.'), h('div', { class: 'items' }, h('a', { class: 'item', href: '#/drill' }, h('b', {}, `${D.diagrams.drill.length} questions on structure charts and UML`), h('span', { class: 'lv lv2' }, 'Moderate'), h('span', { class: 'pill' }, P.studio['uml:drill'] ? `Best: ${P.studio['uml:drill'].best} of ${P.studio['uml:drill'].total ?? 16}` : 'Untried')))),
@@ -259,14 +257,14 @@ const pages = {
       marks(r);
       out.replaceChildren(...(r.verdict === 'CE' ? [verdictBox('CE'), findingsBox(r.findings) ?? '', h('details', {}, h('summary', {}, 'The compiler, verbatim'), h('pre', {}, r.raw))] : [h('h2', {}, 'Output'), r.timedOut ? h('p', {}, 'Stopped after 5 seconds. It may be waiting for more input.') : '', h('pre', {}, r.stdout || '(nothing)'), findingsBox(r.findings) ?? '']));
     });
-    const ed = editor({ value: P.drafts[id] ?? p.starter, lang: 'c', label: 'C code', onchange: v => saveSoon('drafts', id, v), onsubmit: submit });
+    const ed = editor({ value: P.drafts[id] ?? p.starter, lang: 'c', label: 'C code', onchange: v => saveSoon('drafts', id, v), onsubmit: D.web ? undefined : submit });
     const go = h('button', { class: 'main', onclick: submit, title: 'Ctrl+Enter' }, 'Submit for judgement'), trial = h('button', { onclick: tryRun }, 'Run with my input');
     const left = h('div', { class: 'panel' });
     const rebuild = () => left.replaceChildren(tabs([['The case', () => specPane(p, p.samples)], ['Hints', () => hintsPane(p)], ['Exegesis', () => exegesisPane(p)]], 'Problem'));
     rebuild();
     return [h('a', { href: '#/docket' }, 'Docket'), h('h1', {}, p.title), chips(p),
-      h('div', { class: 'work' }, left, h('div', {}, ed.el, h('div', { class: 'bar row' }, go, trial, h('span', { class: 'grow' }), h('button', { class: 'link', onclick: () => { if (confirm('Replace your code with the empty starter?')) ed.set(p.starter); } }, 'Start over')),
-        h('details', {}, h('summary', {}, 'My input'), h('label', { for: 'stdin', class: 'soft', style: 'font-weight:400' }, p.files ? 'Used by “Run with my input”. The files from Example 1 are provided.' : 'Used by “Run with my input”.'), stdin), out))];
+      h('div', { class: 'work' }, left, h('div', {}, ed.el, h('div', { class: 'bar row' }, D.web ? h('button', { onclick: () => navigator.clipboard.writeText(ed.get()).then(() => toast('Copied. Paste it into your own compiler.'), () => toast('This browser did not allow copying.')) }, 'Copy my code') : [go, trial], h('span', { class: 'grow' }), h('button', { class: 'link', onclick: () => { if (confirm('Replace your code with the empty starter?')) ed.set(p.starter); } }, 'Start over')),
+        D.web ? needsC('Test your program in your own compiler with the examples, then compare it with the model answer under Exegesis.') : [h('details', {}, h('summary', {}, 'My input'), h('label', { for: 'stdin', class: 'soft', style: 'font-weight:400' }, p.files ? 'Used by “Run with my input”. The files from Example 1 are provided.' : 'Used by “Run with my input”.'), stdin), out]))];
   },
   i(id) {
     const p = D.inquests.find(x => x.id === id); if (!p) return pages.lost();
@@ -523,7 +521,7 @@ function sheet(p, value, onchange) {
     return { get: () => a, el: h('div', {}, h('div', { class: 'panel' }, h('h3', {}, 'The table'), h('p', { html: basic(p.when) }), h('div', { style: 'overflow:auto' }, h('table', { class: 'trace' }, h('thead', {}, h('tr', {}, h('th', {}, 'Row'), p.columns.map(c => h('th', {}, h('code', {}, c))), h('th'))), body)), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { onclick: () => { add(); cell(a.rows.length - 1, 0)?.focus(); } }, 'Add a row'), h('span', { class: 'soft' }, 'Enter moves down and adds rows.'))), h('div', { class: 'panel', style: 'margin-top:14px' }, h('h3', {}, 'The questions'), asks)),
       mark: r => { body.querySelectorAll('input').forEach(i => i.classList.remove('off')); for (const [row, cs] of Object.entries(r.wrong)) cs.forEach(c => cell(+row, c)?.classList.add('off')); r.extra.forEach(row => p.columns.forEach((_, c) => cell(row, c)?.classList.add('off'))); } };
   }
-  const ed = editor({ value: a.code, lang: 'c', label: 'Repaired C code', onchange: v => { a.code = v; changed(); }, onsubmit: () => trial() });
+  const ed = editor({ value: a.code, lang: 'c', label: 'Repaired C code', onchange: v => { a.code = v; changed(); }, onsubmit: D.web ? undefined : () => trial() });
   const stdin = h('textarea', { class: 'box', rows: 3, id: 'stdin', value: p.samples[0].stdin }), out = h('div', { 'aria-live': 'polite' }), btn = h('button', { onclick: () => trial() }, 'Run with my input');
   const trial = async () => {
     btn.disabled = true; btn.textContent = 'Running…';
@@ -531,7 +529,7 @@ function sheet(p, value, onchange) {
     btn.disabled = false; btn.textContent = 'Run with my input';
   };
   return { get: () => a, mark() {}, el: h('div', {}, h('div', { class: 'panel' }, h('h3', {}, '1. Which line is at fault?'), h('label', { class: 'row', style: 'margin:8px 0 18px' }, 'Line ', h('input', { value: a.line, inputmode: 'numeric', style: 'width:80px', autocomplete: 'off', oninput: e => { a.line = e.target.value; changed(); } })), h('h3', {}, '2. What does the fault do?'), choice(p.id + '-why', p.why, a.why, v => { a.why = v; changed(); })),
-    h('h3', { style: 'margin:18px 0 4px' }, '3. Repair it'), h('p', { class: 'soft' }, `Change at most ${p.edits} line${p.edits > 1 ? 's' : ''}. A larger rewrite earns half the marks for this part.`), ed.el, h('div', { class: 'bar row' }, btn, h('button', { class: 'link', onclick: () => ed.set(p.code) }, 'Restore the original')), h('label', { for: 'stdin' }, 'My input'), stdin, h('div', { style: 'margin-top:12px' }, out)) };
+    h('h3', { style: 'margin:18px 0 4px' }, '3. Repair it'), h('p', { class: 'soft' }, `Change at most ${p.edits} line${p.edits > 1 ? 's' : ''}. ${D.web ? 'The web version cannot test your repair, so this part carries no marks.' : 'A larger rewrite earns half the marks for this part.'}`), ed.el, h('div', { class: 'bar row' }, !D.web && btn, h('button', { class: 'link', onclick: () => ed.set(p.code) }, 'Restore the original')), !D.web && [h('label', { for: 'stdin' }, 'My input'), stdin, h('div', { style: 'margin-top:12px' }, out)]) };
 }
 const inquestCase = p => h('div', {}, specPane(p, p.samples ?? []), h('h3', { style: 'margin-top:16px' }, 'The program'), listing(p.code));
 const failedBox = f => h('details', { style: 'margin-top:8px' }, h('summary', {}, 'The first test it failed'), h('div', { class: 'cap', style: 'margin-top:8px' }, 'Input'), h('pre', {}, f.input.trim() || '(nothing)'), h('div', { class: wide(f.expected, f.actual) }, h('div', {}, h('div', { class: 'cap' }, 'Expected'), h('pre', {}, f.expected || '(nothing)')), h('div', {}, h('div', { class: 'cap' }, 'Yours'), h('pre', {}, f.actual || '(nothing)'))), h('p', { class: 'soft' }, f.file ? `The printed text may be right: the fault is in ${f.file}.` : VERDICT[f.verdict][2]));
@@ -556,7 +554,7 @@ function answer(i, value) {
   P.exam.answers[i] = value; exam.dirty.add(i); saveState('Saving…');
   clearTimeout(exam.timer); exam.timer = setTimeout(flushExam, 700); exam.paint?.();
 }
-addEventListener('pagehide', () => { if (P?.exam && !exam.handing) fetch('/api/exam/save', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(examData()) }).catch(() => {}); });
+addEventListener('pagehide', () => { if (P?.exam && !exam.handing) saveOnExit('exam/save', examData()); });
 
 async function handIn() {
   if (exam.handing) return;
@@ -642,11 +640,11 @@ function examLobby() {
   const begin = async (id, btn) => { btn.disabled = true; try { P.exam = await call('exam/start', { paper: id }); Object.assign(exam, { at: 0, warned: Infinity, beat: 0, retry: 0 }); exam.dirty.clear(); tick(); route(); } catch (e) { toast(e.message); btn.disabled = false; } };
   const n = D.exam.notes;
   return [h('h1', {}, 'Tribunal'), h('div', { style: 'margin:8px 0 24px' }, prose(n.prose), h('p', { style: 'max-width:68ch;margin-top:10px' }, h('b', {}, 'In plain words: '), n.plain)),
-    h('div', { class: 'home' }, Object.entries(D.exam.papers).map(([id, p]) => {
+    h('div', { class: 'home' }, Object.entries(D.exam.papers).filter(([, p]) => !D.web || !p.slots.some(s => s.type === 'c' || s.type === 'bug')).map(([id, p]) => {
       const past = P.exams.filter(e => e.paper === id && e.score !== null), dead = !D.compiler && p.slots.some(s => s.type === 'c' || s.type === 'bug');
       return h('section', { class: 'panel' }, h('h2', {}, p.title), h('p', {}, p.about), h('ul', { class: 'notes' }, p.slots.map(s => h('li', {}, `${s.type !== 'case' ? sat(s) : s.kinds.includes('ipo') ? 'Variables or IPO charts' : 'A design task'}: ${s.points} points`))), h('p', { class: 'soft' }, past.length ? `Best score: ${Math.max(...past.map(e => e.score))}` : 'Never sat'),
         h('button', { class: 'main', disabled: dead, onclick: e => begin(id, e.target) }, `Start ${p.minutes} minutes now`), dead && h('p', { class: 'soft', style: 'margin-top:8px' }, 'This paper needs gcc, which was not found.'));
-    })),
+    }), D.web && needsC('Three more papers include C programs.')),
     P.exams.length ? h('section', { class: 'group', style: 'margin-top:28px' }, h('h2', {}, 'Past exams'), h('div', { class: 'items' }, [...P.exams].reverse().map(e => h('a', { class: 'item', href: '#/exam/' + e.id }, h('b', {}, D.exam.papers[e.paper]?.title ?? 'Exam'), h('span', { class: 'soft' }, day(e.started)), h('span', { class: 'pill ' + tone(e.score) }, e.score === null ? 'Not marked' : `${e.score} of 100`))))) : null];
 }
 function examReport(id) {
