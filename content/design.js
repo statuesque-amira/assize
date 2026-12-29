@@ -151,7 +151,7 @@ const konst = (name, match, clue, why, types = int) => v(name, match, types, typ
 const m = (miss, ...match) => ({ miss, match });
 
 export const cases = [
-{ id: 'ruang-baca', title: 'Ruang Baca', source: 'Based on your mid-exam study guide', level: 2,
+{ id: 'ruang-baca', title: 'Ruang Baca', source: 'Based on a mid-exam study guide', level: 2,
   story: 'A community library wants its book donations tamed. {{metaphor|At present its records are a drawer full of loose threads.}}',
   brief: ['Donors register with full name, email, phone number, date of birth, city and password, then log in.', 'They view drop-off locations (name, address, opening hours, collection schedule), then choose a date and time slot.', 'A donor must be 15 to 70 years old, bring at most 20 books per visit, and wait at least 7 days between successful visits. Otherwise the system refuses the booking.', 'Each donation record holds the date, location, number of books and status. Donors can see their history.', 'Each donated book earns 5 points. 30 points buy a light-reading book, 75 points buy a stationery set. Points spent are deducted.', 'Donors who give 25 books in one calendar year may claim one certificate for that year.'],
   variables: [

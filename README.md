@@ -2,7 +2,22 @@
 
 A local practice judge for C and Program Design Methods. Every story and explanation also teaches advanced English.
 
-Start it by double-clicking `start.cmd`, then open http://localhost:4177. It needs Node and gcc (MSYS2 ucrt64). Nothing to install.
+![The front page: a terminal showing the compiler status, and four cards for the parts of the app](docs/home.jpg)
+
+## Run it on your computer
+
+Assize runs locally, because it compiles and runs your C programs. It was built and tested on Windows 11.
+
+1. Install [Node.js](https://nodejs.org). Assize was tested with version 26.
+2. Install gcc through [MSYS2](https://www.msys2.org), then run `pacman -S mingw-w64-ucrt-x86_64-gcc` in the MSYS2 terminal. Without gcc, the design, vocabulary and trace table parts still work.
+3. Download the code: `git clone https://github.com/statuesque-amira/assize.git`, or use Code > Download ZIP on GitHub.
+4. Double-click `start.cmd`, or run `npm start`. Open http://localhost:4177.
+
+There are no packages to install.
+
+![A find-the-bug task: the case on the left, the answer form and code editor on the right](docs/find-the-bug.jpg)
+
+## What is inside
 
 | Part | What it does |
 |---|---|
@@ -11,6 +26,8 @@ Start it by double-clicking `start.cmd`, then open http://localhost:4177. It nee
 | Lexicon | the advanced words used in the app, with Indonesian meanings and spaced review |
 | Rhetoric | 11 literary devices, with a quiz drawn from the app's own sentences |
 | Tribunal | timed mock exams (40, 90 or 100 minutes) that mix reading code, C, pseudocode and design, marked out of 100 with a report |
+
+## Good to know
 
 - Your progress is in `data/progress.json`. Delete it to begin again.
 - Add C problems in `content/problems.js`, trace and bug tasks in `content/inquests.js` (gcc checks every row), design tasks in `content/design.js`, UML in `content/uml.js`, structure charts in `content/structure.js`, words in `content/lexicon.js`, exam papers in `content/exam.js`.
