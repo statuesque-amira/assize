@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b1220">
+<title>Assize</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">ASSIZE<span> · C and design</span></a>
+  <nav aria-label="Main">
+    <a href="#/docket" data-nav="docket">Docket<small>C problems</small></a>
+    <a href="#/atelier" data-nav="atelier">Atelier<small>Program design</small></a>
+    <a href="#/lexicon" data-nav="lexicon">Lexicon<small>Vocabulary</small></a>
+    <a href="#/rhetoric" data-nav="rhetoric">Rhetoric<small>Literary devices</small></a>
+    <a href="#/exam" data-nav="exam">Tribunal<small>Timed exams</small></a>
+  </nav>
+  <a id="clock" class="clock" href="#/exam" hidden></a>
+</header>
+<main id="view" tabindex="-1"><p class="soft">The court is assembling…</p></main>
+<div id="gloss" role="dialog" aria-label="Meaning" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

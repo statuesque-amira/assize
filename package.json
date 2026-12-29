@@ -1,0 +1,8 @@
+{
+  "name": "assize",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A local practice judge for C and Program Design Methods that also teaches advanced English.",
+  "scripts": { "start": "node server.js", "test": "node --test --test-concurrency=4 test/" }
+}
