@@ -54,6 +54,12 @@ function say(text) {
   const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = .85; speechSynthesis.speak(u);
 }
 const example = e => h('p', { class: 'prose', style: 'font-size:1rem', html: basic(e) });
+// The Indonesian stays hidden until asked for, so that the English definition is understood first.
+// The label itself changes: the button must stay in the page, or the word card would close.
+const indonesian = x => {
+  const b = h('button', { class: 'link', 'aria-pressed': 'false', onclick: () => { const on = b.ariaPressed !== 'true'; b.ariaPressed = String(on); b.textContent = on ? `Indonesian: ${x.indo}` : 'Show Indonesian'; } }, 'Show Indonesian');
+  return h('p', {}, b);
+};
 let glossFrom;
 function closeGloss() { if (!gloss.hidden) { gloss.hidden = true; glossFrom?.focus({ preventScroll: true }); } }
 function openGloss(anchor, ...kids) {
@@ -73,7 +79,7 @@ document.addEventListener('click', e => {
     const paint = () => { btn.textContent = P.words[x.word] ? 'In your lexicon' : 'Add to lexicon'; btn.disabled = !!P.words[x.word]; };
     btn.onclick = () => { keep(x.word); paint(); toast(`“${x.word}” added.`); };
     paint();
-    openGloss(w, h('h3', {}, x.word), h('p', { class: 'soft' }, x.pos), h('p', {}, x.def), h('p', {}, h('b', {}, 'Indonesia: '), x.indo), example(x.example), h('div', { class: 'row' }, btn, h('button', { onclick: () => say(x.word) }, 'Hear it')));
+    openGloss(w, h('h3', {}, x.word), h('p', { class: 'soft' }, x.pos), h('p', {}, x.def), example(x.example), h('div', { class: 'row' }, btn, h('button', { onclick: () => say(x.word) }, 'Hear it')), indonesian(x));
   } else if (d) {
     const [name, def, eg] = D.devices[d.dataset.dev];
     openGloss(d, h('h3', {}, name), h('p', {}, def), h('p', { class: 'prose' }, eg));
@@ -328,10 +334,10 @@ const pages = {
     const draw = () => {
       const q = search.value.trim().toLowerCase();
       const ws = Object.values(D.lexicon).filter(w => (!only.checked || P.words[w.word]) && (!q || (w.word + ' ' + w.indo + ' ' + w.def).toLowerCase().includes(q)));
-      box.replaceChildren(...(ws.length ? ws.map(w => { const k = P.words[w.word]; return h('div', { class: 'lex' }, h('span', {}, h('button', { class: 'word', 'data-word': w.word, style: 'font:700 1.05rem var(--ui)' }, w.word)), h('span', {}, w.def), h('span', { class: 'soft' }, w.indo), k ? h('span', { class: 'pill ' + (k.box >= 4 ? 'good' : '') }, k.box >= 4 ? 'Mastered' : `Stage ${k.box + 1} of 5`) : h('button', { onclick: () => { keep(w.word); draw(); } }, 'Keep')); }) : [h('p', { style: 'padding:18px;margin:0' }, only.checked ? 'You have not kept any matching words yet. Select a dotted word anywhere and add it.' : 'No word matches.')]));
+      box.replaceChildren(...(ws.length ? ws.map(w => { const k = P.words[w.word]; return h('div', { class: 'lex' }, h('span', {}, h('button', { class: 'word', 'data-word': w.word, style: 'font:700 1.05rem var(--ui)' }, w.word)), h('span', {}, w.def), h('span', { class: 'soft', html: basic(w.example) }), k ? h('span', { class: 'pill ' + (k.box >= 4 ? 'good' : '') }, k.box >= 4 ? 'Mastered' : `Stage ${k.box + 1} of 5`) : h('button', { onclick: () => { keep(w.word); draw(); } }, 'Keep')); }) : [h('p', { style: 'padding:18px;margin:0' }, only.checked ? 'You have not kept any matching words yet. Select a dotted word anywhere and add it.' : 'No word matches.')]));
     };
     search.oninput = only.onchange = draw; draw();
-    return [h('h1', {}, 'Lexicon'), h('p', { class: 'lede' }, 'A lexicon is the stock of words a person commands. Every word here appears somewhere in the app.'), h('div', { class: 'row', style: 'margin-bottom:18px' }, due ? h('a', { class: 'btn main', href: '#/quiz' }, `Review ${due} due`) : h('button', { onclick: async () => { const pick = shuffle(Object.keys(D.lexicon).filter(w => !P.words[w])).slice(0, 5); if (!pick.length) return toast('You have kept every word. Come back when some are due.'); await Promise.all(pick.map(keep)); location.hash = '#/quiz'; } }, 'Learn five new words'), search, h('label', { class: 'row', style: 'font-weight:400' }, only, 'Only my words')), box];
+    return [h('h1', {}, 'Lexicon'), h('p', { class: 'lede' }, 'A lexicon is the stock of words a person commands. Every word here appears somewhere in the app. Read the definition and the example first; select a word if you still want its Indonesian.'), h('div', { class: 'row', style: 'margin-bottom:18px' }, due ? h('a', { class: 'btn main', href: '#/quiz' }, `Review ${due} due`) : h('button', { onclick: async () => { const pick = shuffle(Object.keys(D.lexicon).filter(w => !P.words[w])).slice(0, 5); if (!pick.length) return toast('You have kept every word. Come back when some are due.'); await Promise.all(pick.map(keep)); location.hash = '#/quiz'; } }, 'Learn five new words'), search, h('label', { class: 'row', style: 'font-weight:400' }, only, 'Only my words')), box];
   },
   quiz() {
     const box = h('div', { class: 'panel quiz' }), queue = shuffle(dueWords()).slice(0, 15), total = queue.length;
@@ -349,7 +355,7 @@ const pages = {
         const nb = ok ? Math.min(5, k.box + 1) : 0;
         save('words', word, { ...k, box: nb, due: Date.now() + [1, 1, 3, 7, 16, 35][nb] * 864e5 });
         const go = h('button', { class: 'main', onclick: ask }, queue.length ? 'Next word' : 'Finish');
-        foot.replaceChildren(h('p', { style: 'margin-top:16px' }, h('b', {}, w.word), `: ${w.def} (${w.indo})`), example(w.example), h('div', { class: 'row' }, go, h('button', { onclick: () => say(w.word) }, 'Hear it'))); go.focus();
+        foot.replaceChildren(h('p', { style: 'margin-top:16px' }, h('b', {}, w.word), `: ${w.def}`), example(w.example), indonesian(w), h('div', { class: 'row' }, go, h('button', { onclick: () => say(w.word) }, 'Hear it'))); go.focus();
       } }, cloze ? o.word : o.def)));
       box.replaceChildren(h('p', { class: 'soft' }, `${total - queue.length} of ${total}`), h('p', {}, cloze ? 'Which word completes the sentence?' : 'What does this word mean?'), h('p', { class: 'q' }, cloze ? w.example.replace(/\*[^*]+\*/, '_______') : w.word), choices, foot);
     };

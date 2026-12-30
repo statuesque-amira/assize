@@ -25,7 +25,7 @@ There are no packages to install.
 |---|---|
 | Docket | 8 trace tables, 8 bug hunts, and 20 C problems, compiled with gcc and tested, with explained errors |
 | Atelier | 6 pseudocode tasks with live flowcharts; 3 case studies (variables, IPO, structure chart, Level 0 DFD, and UML use case, class and activity diagrams); a drill |
-| Lexicon | the advanced words used in the app, with Indonesian meanings and spaced review |
+| Lexicon | the advanced words used in the app, with English definitions, examples and spaced review; the Indonesian is hidden until you ask for it |
 | Rhetoric | 11 literary devices, with a quiz drawn from the app's own sentences |
 | Tribunal | timed mock exams (40, 75, 90 or 100 minutes) that mix reading code, C, pseudocode and design, marked out of 100 with a report |
 
